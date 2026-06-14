@@ -1,75 +1,56 @@
-# Catan.io
+# Libertalia
 
-Catan multiplayer game, created with Next.js & Peer.js
+**Trade. Build. Liberate.**
 
-## How to run the project
+Libertalia is a Catan-style multiplayer board game for LiberWallet/LiberEther. Server-authoritative gameplay powered by Next.js, Supabase Auth, Postgres, and Realtime.
 
-There is a `src/config.ts` file that is not committed (listed in `.gitignore`). Create it with at least:
+## License note
 
-```ts
-export default {
-  CODE_PREFIX: string, // required — salt for lobby code hashing
-  LOBBYRTC_CONNECTION_URL: string, // required — LobbyRTC base URL, e.g. http://localhost:8080
-  PEER_SECURE?: boolean, // optional; inferred from https URL when possible
-  PEER_DEBUG_LEVEL?: number, // optional, default 0
-};
-```
+This project was inspired by [catan.io](https://github.com/itaylayzer/catan.io) as a **technical reference only**. That repository has **no LICENSE file**. Game engine, networking, and server logic in Libertalia are **original implementations**. UI patterns and board geometry data were adapted and rebranded.
 
-PeerJS signaling is served by LobbyRTC on the same host, under the path `/peer`. The client derives host, port, and secure flag from `LOBBYRTC_CONNECTION_URL` (see `src/lib/LobbyRTCClient.ts`).
+## Prerequisites
 
-### LobbyRTC (lobby API + PeerJS)
+- Node.js 20+
+- [Supabase CLI](https://supabase.com/docs/guides/cli) (for local dev) or a remote Supabase project
 
-LobbyRTC is a separate service: [github.com/itaylayzer/lobbyrtc](https://github.com/itaylayzer/lobbyrtc). Build the Docker image from that repository, then start it alongside this app.
-
-**1. Clone and configure**
+## Local setup
 
 ```bash
-git clone https://github.com/itaylayzer/lobbyrtc.git
-cd lobbyrtc
+npm install
+cp .env.local.example .env.local
+# Fill in Supabase URL, anon key, and service role key
+
+# Local Supabase (optional)
+supabase init
+supabase start
+supabase db reset
+
+npm run dev
 ```
 
-Create `config/config.json` (JSON array of games; at least one entry is required). Example for Catan:
+Open [http://localhost:3000](http://localhost:3000).
 
-```json
-[
-  { "name": "catan", "maxPlayers": 6 }
-]
-```
+## Routes
 
-See the [LobbyRTC README](https://github.com/itaylayzer/lobbyrtc/blob/main/README.md) for field meanings and optional `.env` (ports, hostnames).
+| Route | Description |
+|-------|-------------|
+| `/` | Landing — create or join a room |
+| `/lobbies` | Public waiting rooms |
+| `/room/[roomId]` | Pre-game lobby |
+| `/game/[roomId]` | Player mode |
+| `/watch/[roomId]` | TV spectator mode with QR code |
 
-**2. Compile the `build/` folder**
+## Environment variables
 
-The [upstream Dockerfile](https://github.com/itaylayzer/lobbyrtc/blob/main/Dockerfile) expects a pre-built `build/` directory (see `bun run build` in their `package.json`).
+| Variable | Description |
+|----------|-------------|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon/public key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key for game mutations |
+| `NEXT_PUBLIC_APP_URL` | Public app URL for QR codes |
 
-```bash
-bun install
-bun run build
-```
+## Architecture
 
-**3. Build and tag the image**
+Clients send actions to `POST /api/libertalia/action`. The server validates, applies a deterministic reducer, saves JSONB state with optimistic locking, and broadcasts via Supabase Realtime. Clients cannot mutate game state directly.
 
-From the same `lobbyrtc` directory (where `Dockerfile` and `build/` live):
-
-```bash
-docker build -t lobbyrtc .
-```
-
-This matches the `image: lobbyrtc` name used in this repo’s `docker-compose.yaml`.
-
-**4. Run**
-
-From **this** repository (catan.io), after the image exists:
-
-```bash
-docker compose up lobbyrtc
-```
-
-`docker-compose.yaml` mounts `./lobbyrtc/config` → `/app/config` so the container sees `config/config.json`. Edit files under `lobbyrtc/config/` here, or change the mount to point at the `config` directory inside your LobbyRTC clone.
-
-- HTTP API and PeerJS: [http://localhost:8080](http://localhost:8080) (`/lobbies`, `/peer`, …)
-- Operator dashboard: [http://localhost:9000](http://localhost:9000)
-
-API and operational details: [USAGE.md](https://github.com/itaylayzer/lobbyrtc/blob/main/USAGE.md).
-
-**Without Docker:** from the LobbyRTC clone, follow their README (`bun run dev` / `bun run start` after `bun run build`).
+See [SETUP.md](./SETUP.md) for SQL, checklist, and remaining TODOs.

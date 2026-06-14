@@ -20,8 +20,6 @@ import { MatsCountsViewer } from "../components/MaterialList";
 import { MaterialList } from "@/types/materials";
 import { BiTransfer } from "react-icons/bi";
 import { convertions } from "../map/configs";
-import { Socket } from "@/server/sockets";
-import { ServerCodes } from "@/config/constants/codes";
 import {
     Accordion,
     AccordionContent,
@@ -36,7 +34,6 @@ type TradeState = {
     local: LocalPlayer;
     onlines: Map<number, Player>;
     events: EventDispatcher;
-    socket: Socket | undefined;
     open: boolean;
 };
 
@@ -51,7 +48,6 @@ export class TradeItem extends Component<TradeProps, TradeState> {
             local,
             onlines,
             ui: { events },
-            client: { socket },
         } = useCatanStore.getState();
 
         this.state = {
@@ -60,7 +56,6 @@ export class TradeItem extends Component<TradeProps, TradeState> {
             local,
             onlines,
             events,
-            socket,
             open: false,
         };
 
@@ -73,7 +68,6 @@ export class TradeItem extends Component<TradeProps, TradeState> {
                 local: old.local,
                 onlines: old.onlines,
                 events: old.ui.events,
-                socket: old.client.socket,
             }));
         });
     }
@@ -91,7 +85,7 @@ export class TradeItem extends Component<TradeProps, TradeState> {
 
     render(): ReactNode {
         const { onCancel, trade } = this.props;
-        const { reason, local, onlines, socket, open } = this.state;
+        const { reason, local, onlines, open } = this.state;
         const { from, id, mats, to } = trade;
 
         const players = new Map<number, Player | LocalPlayer>([
@@ -182,11 +176,7 @@ export class TradeItem extends Component<TradeProps, TradeState> {
                                     className="cursor-pointer z-20 disabled:opacity-50"
                                     disabled={acceptDisabled}
                                     onClick={() => {
-                                        socket?.emit(
-                                            ServerCodes.ACCEPT_TRADE,
-                                            id
-                                        );
-
+                                        void useCatanStore.getState().dispatchAction("ACCEPT_TRADE", { tradeId: id });
                                         this.onCancelTradeEvent(0);
                                     }}
                                 >
@@ -200,11 +190,7 @@ export class TradeItem extends Component<TradeProps, TradeState> {
                                     variant="link"
                                     className="cursor-pointer z-20"
                                     onClick={() => {
-                                        socket?.emit(
-                                            ServerCodes.REJECT_TRADE,
-                                            id
-                                        );
-                                    
+                                        void useCatanStore.getState().dispatchAction("REJECT_TRADE", { tradeId: id });
                                         this.onCancelTradeEvent(1);
                                     }}
                                 >
@@ -220,8 +206,7 @@ export class TradeItem extends Component<TradeProps, TradeState> {
                                 variant="link"
                                 className="cursor-pointer z-20"
                                 onClick={() => {
-                                    socket?.emit(ServerCodes.CANCEL_TRADE, id);
-
+                                    void useCatanStore.getState().dispatchAction("CANCEL_TRADE", { tradeId: id });
                                     this.onCancelTradeEvent(2);
                                 }}
                             >

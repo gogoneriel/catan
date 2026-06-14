@@ -13,7 +13,6 @@ import { useCatanStore } from "@/store/useCatanStore";
 import { ReactNode, useEffect } from "react";
 import { convertions } from "../map/configs";
 import { cn } from "@/lib/utils";
-import { ServerCodes } from "@/config/constants/codes";
 import {
     HoverCard,
     HoverCardContent,
@@ -42,7 +41,7 @@ export function LocalPlayerDeck({}: {}) {
         },
         ui: { events, dicesState, mapState },
         set,
-        client: { socket },
+        dispatchAction,
         firstRounds,
     } = useCatanStore();
 
@@ -82,10 +81,7 @@ export function LocalPlayerDeck({}: {}) {
             }));
 
             events.once("picked area", (index) => {
-                socket?.emit(ServerCodes.MOVE_ROBBER, {
-                    areaOffset: index,
-                    useDevcard: true,
-                });
+                void dispatchAction("PLAY_KNIGHT", { hex: index });
             });
         },
         () => {},
@@ -99,36 +95,21 @@ export function LocalPlayerDeck({}: {}) {
                 set((old) => ({
                     ui: { ...old.ui, mapState: "ready" },
                 }));
-
-                socket?.emit(ServerCodes.DEV_ROADS, [from, to]);
-
-                setTimeout(() => {
-                    set((old) => ({
-                        ui: { ...old.ui, mapState: "picking 2 edges" },
-                    }));
-
-                    events.once("picked edge", (from: number, to: number) => {
-                        socket?.emit(ServerCodes.DEV_ROADS, [from, to]);
-
-                        set((old) => ({
-                            ui: { ...old.ui, mapState: "ready" },
-                        }));
-                    });
-                }, 200);
+                void dispatchAction("PLAY_ROAD_BUILDING", { edges: [[from, to], [from, to]] });
             });
         },
         () => {
             events.emit("plenty");
 
             events.once("plenty give", (values) => {
-                socket?.emit(ServerCodes.DEV_YEAROFPLENTY, values);
+                void dispatchAction("PLAY_YEAR_OF_PLENTY", { resources: values });
             });
         },
         () => {
             events.emit("monopoly");
 
             events.once("monopoly give", (values) => {
-                socket?.emit(ServerCodes.DEV_MONOPOL, values);
+                void dispatchAction("PLAY_MONOPOLY", { resource: values });
             });
         },
     ];

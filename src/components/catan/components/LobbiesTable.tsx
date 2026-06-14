@@ -1,82 +1,102 @@
-import LobbyRTCClient from "@/lib/LobbyRTCClient";
-import { useEffect, useState } from "react";
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHeader,
-    TableHead,
-    TableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@/components/ui/table";
-import SpinnerCircleDemo from "@/components/customized/spinner/spinner-02";
-import { FaUser } from "react-icons/fa";
-import { MdMeetingRoom } from "react-icons/md";
-import { toast } from "sonner";
-import { MdKey } from "react-icons/md";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 
-export function LobbiesTable({
-    onClickLobby,
-}: {
-    onClickLobby: (code: string) => void;
-}) {
-    const [lobbies, setLobbies] =
-        useState<Awaited<ReturnType<typeof LobbyRTCClient.listLobbies>>>();
+type LobbyRow = {
+  id: string;
+  status: string;
+  max_players: number;
+  created_at: string;
+};
 
-    const loadLobbies = async () => {
-        try {
-            const _lobbies = await LobbyRTCClient.listLobbies();
-            setLobbies(_lobbies);
-        } catch (error) {
-            toast("Failed to load lobbies");
-            console.error("Failed to load lobbies", error);
-        }
-    };
+export function LobbiesTable({ onJoin }: { onJoin?: (code: string) => void }) {
+  const [lobbies, setLobbies] = useState<LobbyRow[]>([]);
+  const router = useRouter();
 
-    useEffect(() => {
-        loadLobbies();
-    }, []);
+  const refresh = useCallback(async () => {
+    const res = await fetch("/api/libertalia/rooms");
+    if (res.ok) {
+      const data = await res.json();
+      setLobbies(data.lobbies ?? []);
+    }
+  }, []);
 
-    return (
-        <div className="w-full h-full p-2 max-h-80 flex flex-col items-center justify-center gap-4">
-            {!lobbies ? (
-                <SpinnerCircleDemo />
-            ) : lobbies.length === 0 ? (
-                <p className="my-10">No lobbies available</p>
-            ) : (
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead></TableHead>
-                            <TableHead>Lobby Code</TableHead>
-                            <TableHead className="size-1"></TableHead>
-                            <TableHead>Players</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {lobbies.map((lobby) => (
-                            <TableRow
-                                className="cursor-pointer"
-                                key={lobby.token}
-                                onClick={() => {
-                                    onClickLobby(lobby.token);
-                                }}
-                            >
-                                <TableCell>
-                                    <MdMeetingRoom />
-                                </TableCell>
-                                <TableCell>{lobby.token}</TableCell>
-                                <TableCell>
-                                    {lobby.password && <MdKey color="gold" />}
-                                </TableCell>
-                                <TableCell className="flex items-center gap-2">
-                                    {lobby.playersCount} / 4{" "}
-                                    <FaUser size={12} />
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            )}
-        </div>
-    );
+  useEffect(() => {
+    refresh();
+    const id = setInterval(refresh, 5000);
+    return () => clearInterval(id);
+  }, [refresh]);
+
+  return (
+    <div className="w-full max-w-lg">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Room</TableHead>
+            <TableHead>Players</TableHead>
+            <TableHead></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {lobbies.map((lobby) => (
+            <TableRow key={lobby.id}>
+              <TableCell className="font-mono text-xs">{lobby.id.slice(0, 8)}</TableCell>
+              <TableCell>max {lobby.max_players}</TableCell>
+              <TableCell>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    onJoin?.(lobby.id);
+                    router.push(`/room/${lobby.id}`);
+                  }}
+                >
+                  Join
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+          {lobbies.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={3} className="text-center text-muted-foreground">
+                No open lobbies — host a room!
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+export function JoinByCodeInput() {
+  const [code, setCode] = useState("");
+  const router = useRouter();
+
+  return (
+    <div className="flex gap-2">
+      <Input
+        placeholder="Room ID"
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+      />
+      <Button
+        disabled={!code.trim()}
+        onClick={() => router.push(`/room/${code.trim()}`)}
+      >
+        Join
+      </Button>
+    </div>
+  );
 }

@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 import { useCatanStore } from "@/store/useCatanStore";
 import { useEffect, useState } from "react";
 import { StateOverlay } from "./StateOverlay";
-import { ServerCodes } from "@/config/constants/codes";
 import { FaHandshakeSimple } from "react-icons/fa6";
 
 import { FaFaceGrinWide, FaRegFaceSadTear } from "react-icons/fa6";
@@ -27,8 +26,9 @@ export function PlayerTrade() {
     const {
         local: { materials },
         ui: { events },
-        client: { socket },
         onlines: onlinesMap,
+        gameState,
+        dispatchAction,
     } = useCatanStore();
 
     events.on("offer trade", () => {
@@ -47,10 +47,16 @@ export function PlayerTrade() {
         setHidden(true);
         StateOverlay.instance?.hide(key);
 
-        socket?.emit(ServerCodes.OFFER_TRADE, {
-            players: Array.from(pickedPlayers.values()),
-            mats: values,
-        });
+        const give = values.map((v) => Math.max(0, v)) as [number, number, number, number, number];
+        const receive = values.map((v) => Math.max(0, -v)) as [number, number, number, number, number];
+        const toUserIds = Array.from(pickedPlayers.values())
+            .map((seat) => {
+                if (!gameState) return null;
+                return Object.values(gameState.players).find((p) => p.seat === seat)?.userId ?? null;
+            })
+            .filter(Boolean) as string[];
+
+        void dispatchAction("OFFER_TRADE", { toUserIds, give, receive });
     };
 
     const hasPositive = values.some((value) => value > 0);

@@ -5,7 +5,6 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover";
-import { ServerCodes } from "@/config/constants/codes";
 import { MATERIALS } from "@/config/constants/ui";
 import { useCatanStore } from "@/store/useCatanStore";
 import { Deal } from "@/types/deal";
@@ -172,7 +171,7 @@ export function TradeButton(): {
 } {
     const {
         ui: { events },
-        client: { socket },
+        dispatchAction,
     } = useCatanStore();
     const [trades, setTrades] = useState<Deal[]>();
 
@@ -197,11 +196,7 @@ export function TradeButton(): {
                     events.once(
                         "trade submit",
                         ({ from, to, count }: Record<string, number>) => {
-                            socket?.emit(ServerCodes.APPLY_TRADE, {
-                                from,
-                                to,
-                                count,
-                            });
+                            void dispatchAction("BANK_TRADE", { give: from, receive: to, ratio: count });
                             togglePop();
                         },
                     );
